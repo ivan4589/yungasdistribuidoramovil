@@ -17,6 +17,7 @@ import com.example.yungasdistribuidora.domain.repository.SalesRepository
 import com.example.yungasdistribuidora.domain.usecase.CalculateBonusUseCase
 import com.example.yungasdistribuidora.domain.usecase.CalculateProductPriceUseCase
 import com.example.yungasdistribuidora.domain.usecase.RegisterPresaleUseCase
+import com.example.yungasdistribuidora.util.roundToTwoDecimals
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.util.*
@@ -112,7 +113,7 @@ class NewPresaleViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val subtotal: StateFlow<Double> = _draft.map { d ->
-        d.items.sumOf { it.subtotal }
+        d.items.sumOf { it.subtotal }.roundToTwoDecimals()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
     val totalAmount: StateFlow<Double> = combine(
@@ -120,7 +121,7 @@ class NewPresaleViewModel(
         discountInput
     ) { sub, disc ->
         val discountVal = disc.toDoubleOrNull() ?: 0.0
-        maxOf(sub - discountVal, 0.0)
+        maxOf(sub - discountVal, 0.0).roundToTwoDecimals()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
     init {
@@ -139,7 +140,9 @@ class NewPresaleViewModel(
                 val items = sale.details.orEmpty().map { detail ->
                     val product = productRepository.getProductById(detail.productId).getOrThrow()
                         ?: error("No se pudo cargar ${detail.productName ?: detail.productId}")
-                    PresaleItem(product, detail.quantity, detail.unitPrice)
+                    val autoPrice = calculateProductPriceUseCase(product, client.type.name, detail.quantity.toDouble())
+                    val isManual = detail.manualPrice || (autoPrice > 0.0 && detail.unitPrice != autoPrice)
+                    PresaleItem(product, detail.quantity, detail.unitPrice, isManualPrice = isManual)
                 }
                 originalSale = sale
                 _draft.value = PresaleDraft(client, items,
@@ -194,8 +197,12 @@ class NewPresaleViewModel(
     fun selectClient(client: Client?) {
         val currentDraft = _draft.value
         val updatedItems = currentDraft.items.map { item ->
-            val newPrice = calculateProductPriceUseCase(item.product, client?.type?.name, item.quantity.toDouble())
-            item.copy(unitPrice = newPrice)
+            if (item.isManualPrice) {
+                item
+            } else {
+                val newPrice = calculateProductPriceUseCase(item.product, client?.type?.name, item.quantity.toDouble())
+                item.copy(unitPrice = newPrice)
+            }
         }
         _draft.value = currentDraft.copy(client = client, items = updatedItems)
     }
@@ -235,9 +242,10 @@ class NewPresaleViewModel(
         val prod = selectedProductForAdd.value ?: return
         val qty = addQuantityInput.value.toIntOrNull() ?: 1
         if (qty < 1) return
-        val price = addPriceInput.value.toDoubleOrNull() ?: prod.priceNormal
-
-        val finalPrice = if (isAdmin) price else calculateProductPriceUseCase(prod, _draft.value.client?.type?.name, qty.toDouble())
+        val autoPrice = calculateProductPriceUseCase(prod, _draft.value.client?.type?.name, qty.toDouble())
+        val inputPrice = addPriceInput.value.toDoubleOrNull()
+        val isManual = isAdmin && inputPrice != null && inputPrice != autoPrice
+        val finalPrice = if (isManual && inputPrice != null) inputPrice.roundToTwoDecimals() else autoPrice
 
         val currentDraft = _draft.value
         val existingItemIndex = currentDraft.items.indexOfFirst { it.product.id == prod.id }
@@ -245,11 +253,12 @@ class NewPresaleViewModel(
             currentDraft.items.toMutableList().apply {
                 val existing = this[existingItemIndex]
                 val newQty = existing.quantity + qty
-                val updatedPrice = if (isAdmin) finalPrice else calculateProductPriceUseCase(prod, currentDraft.client?.type?.name, newQty.toDouble())
-                this[existingItemIndex] = existing.copy(quantity = newQty, unitPrice = updatedPrice)
+                val manual = existing.isManualPrice || isManual
+                val updatedPrice = if (manual) existing.unitPrice else calculateProductPriceUseCase(prod, currentDraft.client?.type?.name, newQty.toDouble())
+                this[existingItemIndex] = existing.copy(quantity = newQty, unitPrice = updatedPrice, isManualPrice = manual)
             }
         } else {
-            currentDraft.items + PresaleItem(prod, qty, finalPrice)
+            currentDraft.items + PresaleItem(prod, qty, finalPrice, isManualPrice = isManual)
         }
         _draft.value = currentDraft.copy(items = newItems)
 
@@ -266,8 +275,14 @@ class NewPresaleViewModel(
         val currentDraft = _draft.value
         val newItems = currentDraft.items.map { item ->
             if (item.product.id == productId) {
-                val finalPrice = if (isAdmin) unitPrice.coerceAtLeast(0.0) else item.unitPrice
-                item.copy(quantity = quantity.coerceAtLeast(1), unitPrice = finalPrice)
+                val autoPrice = calculateProductPriceUseCase(item.product, currentDraft.client?.type?.name, quantity.toDouble())
+                val isManualEdit = isAdmin && unitPrice != autoPrice && unitPrice >= 0.0
+                val manual = item.isManualPrice || isManualEdit
+                val finalPrice = if (isManualEdit) unitPrice.roundToTwoDecimals()
+                else if (manual) item.unitPrice
+                else if (autoPrice > 0.0) autoPrice
+                else item.unitPrice
+                item.copy(quantity = quantity.coerceAtLeast(1), unitPrice = finalPrice, isManualPrice = manual)
             } else item
         }
         _draft.value = currentDraft.copy(items = newItems)

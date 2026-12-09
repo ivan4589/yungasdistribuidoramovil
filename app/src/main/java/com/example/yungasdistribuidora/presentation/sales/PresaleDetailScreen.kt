@@ -1,6 +1,8 @@
 package com.example.yungasdistribuidora.presentation.sales
 
  import androidx.compose.foundation.clickable
+import com.example.yungasdistribuidora.ui.theme.PresaleColors
+import com.example.yungasdistribuidora.ui.theme.PresaleTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,6 +26,19 @@ import java.text.Normalizer
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PresaleDetailScreen(
+    viewModel: PresaleDetailViewModel,
+    isAdmin: Boolean,
+    onNavigateBack: () -> Unit,
+    onEdit: () -> Unit
+) {
+    PresaleTheme {
+        PresaleDetailScreenContent(viewModel, isAdmin, onNavigateBack, onEdit)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PresaleDetailScreenContent(
     viewModel: PresaleDetailViewModel,
     isAdmin: Boolean,
     onNavigateBack: () -> Unit,
@@ -228,7 +243,7 @@ fun PresaleDetailScreen(
                     Text(
                         if (isAdmin) "Ajuste cantidades solicitadas o precios (ADMIN)." else "Ajuste cantidades solicitadas.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     HorizontalDivider()
 
@@ -263,7 +278,7 @@ fun PresaleDetailScreen(
                                     }
                                 }
 
-                                Text("Entregado: $delivered | Pendiente: ${maxOf(0, line.ordered - delivered)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                                Text("Entregado: $delivered | Pendiente: ${maxOf(0, line.ordered - delivered)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -448,7 +463,7 @@ fun PresaleDetailScreen(
                                 if (filteredCatalog.isEmpty()) {
                                     item {
                                         Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                            Text("No se encontraron productos", color = MaterialTheme.colorScheme.outline)
+                                            Text("No se encontraron productos", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 } else {
@@ -466,7 +481,7 @@ fun PresaleDetailScreen(
                                         ) {
                                             Column(modifier = Modifier.padding(8.dp)) {
                                                 Text("[${cp.code}] ${cp.name}", style = MaterialTheme.typography.bodyMedium)
-                                                Text("Precio: Bs. ${cp.priceNormal} | Stock: ${cp.availableStock.toInt()} ${cp.unit}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                                                Text("Precio: Bs. ${cp.priceNormal} | Stock: ${cp.availableStock.toInt()} ${cp.unit}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         }
                                     }
@@ -548,6 +563,7 @@ fun PresaleDetailScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Detalle de Preventa y Entregas") },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PresaleColors.Header, titleContentColor = PresaleColors.Text, navigationIconContentColor = PresaleColors.Text),
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
@@ -563,7 +579,7 @@ fun PresaleDetailScreen(
             }
         } else if (sale == null) {
             Box(modifier = Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
-                Text("No se encontró la preventa", color = MaterialTheme.colorScheme.outline)
+                Text("No se encontró la preventa", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             val s = sale!!
@@ -608,14 +624,19 @@ fun PresaleDetailScreen(
                             Text("Preventa N.º ${s.saleNumber}", style = MaterialTheme.typography.titleLarge)
                             Surface(
                                 color = when (s.status) {
-                                    "CONFIRMED" -> MaterialTheme.colorScheme.primaryContainer
-                                    "CANCELLED" -> MaterialTheme.colorScheme.errorContainer
-                                    else -> MaterialTheme.colorScheme.secondaryContainer
+                                    "CONFIRMED" -> PresaleColors.SuccessContainer
+                                    "CANCELLED" -> PresaleColors.ErrorContainer
+                                    else -> PresaleColors.WarningContainer
                                 },
                                 shape = MaterialTheme.shapes.small
                             ) {
                                 Text(
                                     text = s.status,
+                                    color = when (s.status) {
+                                        "CONFIRMED" -> PresaleColors.Success
+                                        "CANCELLED" -> PresaleColors.Error
+                                        else -> PresaleColors.Warning
+                                    },
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     style = MaterialTheme.typography.labelMedium
                                 )
@@ -691,8 +712,8 @@ fun PresaleDetailScreen(
                                 else -> "Completo"
                             }
                             val statusColor = when (status) {
-                                "Completo" -> MaterialTheme.colorScheme.primary
-                                "Parcial" -> MaterialTheme.colorScheme.tertiary
+                                "Completo" -> PresaleColors.Success
+                                "Parcial" -> PresaleColors.Warning
                                 else -> MaterialTheme.colorScheme.error
                             }
 
@@ -704,7 +725,11 @@ fun PresaleDetailScreen(
                                 ) {
                                     Text(prod.name ?: prod.productId ?: "", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                                     Surface(
-                                        color = statusColor.copy(alpha = 0.2f),
+                                        color = when (status) {
+                                            "Completo" -> PresaleColors.SuccessContainer
+                                            "Parcial" -> PresaleColors.WarningContainer
+                                            else -> PresaleColors.ErrorContainer
+                                        },
                                         shape = MaterialTheme.shapes.small
                                     ) {
                                         Text(
@@ -716,9 +741,11 @@ fun PresaleDetailScreen(
                                     }
                                 }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Solicitado: $ord | Entregado: $del | Pendiente: $pen", style = MaterialTheme.typography.bodySmall)
-                                    Text("Bs. ${"%.2f".format(agreedPrice)} c/u", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                                    Text("Solicitado: $ord", style = MaterialTheme.typography.bodySmall, color = PresaleColors.Text)
+                                    Text("Entregado: $del", style = MaterialTheme.typography.bodySmall, color = PresaleColors.Success)
+                                    Text("Pendiente: $pen", style = MaterialTheme.typography.bodySmall, color = PresaleColors.Error)
                                 }
+                                Text("Bs. ${"%.2f".format(agreedPrice)} c/u", style = MaterialTheme.typography.bodyMedium, color = PresaleColors.Action)
                                 LinearProgressIndicator(
                                     progress = progress,
                                     modifier = Modifier.fillMaxWidth().height(6.dp)
@@ -731,7 +758,7 @@ fun PresaleDetailScreen(
                                     }
                                 }
                             }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
                 }
@@ -751,10 +778,10 @@ fun PresaleDetailScreen(
                                     Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(16.dp).padding(top = 2.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text("${ev.kind ?: "EVENTO"} - Cantidad: ${ev.quantity ?: 0}", style = MaterialTheme.typography.labelMedium)
-                                        Text("Usuario ID: ${ev.userId ?: "N/D"} | ${ev.createdAt ?: ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                                        Text("Usuario ID: ${ev.userId ?: "N/D"} | ${ev.createdAt ?: ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
-                                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
                         }
                     }
@@ -772,7 +799,7 @@ fun PresaleDetailScreen(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+                        colors = ButtonDefaults.buttonColors(containerColor = PresaleColors.Action, contentColor = PresaleColors.OnAction)
                     ) {
                         Icon(Icons.Default.Edit, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
@@ -810,7 +837,8 @@ fun PresaleDetailScreen(
                     Button(
                         onClick = { viewModel.confirmSale() },
                         enabled = !isLoading && isComplete,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = PresaleColors.Success, contentColor = PresaleColors.OnAction)
                     ) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))

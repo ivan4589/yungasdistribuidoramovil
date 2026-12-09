@@ -11,6 +11,7 @@ data class ProductDto(
     @SerializedName("categoryId") val categoryId: String,
     @SerializedName("subCategoryId") val subCategoryId: String?,
     @SerializedName("weight") val weight: String?,
+    @SerializedName("purchasePrice") val purchasePrice: Double? = null,
     @SerializedName("priceNormal") val priceNormal: Double,
     @SerializedName("priceCamino") val priceCamino: Double,
     @SerializedName("priceEspecial") val priceEspecial: Double,

@@ -65,12 +65,22 @@ class ProductRepositoryImpl(
                 val syncTime = System.currentTimeMillis()
 
                 database.withTransaction {
-                    productDao.deleteAllProducts()
-                    productDao.insertProducts(productEntities)
-                    categoryDao.deleteAllCategories()
-                    categoryDao.insertCategories(categoryEntities)
-                    subCategoryDao.deleteAllSubCategories()
-                    subCategoryDao.insertSubCategories(subCategoryEntities)
+                    val currentCount = productDao.getProductCount()
+                    if (productEntities.isNotEmpty() || currentCount == 0) {
+                        productDao.deleteAllProducts()
+                        productDao.insertProducts(productEntities)
+                    } else {
+                        // Upsert non-empty items to avoid wiping cached catalog if empty response was unexpected
+                        productDao.insertProducts(productEntities)
+                    }
+                    if (categoryEntities.isNotEmpty()) {
+                        categoryDao.deleteAllCategories()
+                        categoryDao.insertCategories(categoryEntities)
+                    }
+                    if (subCategoryEntities.isNotEmpty()) {
+                        subCategoryDao.deleteAllSubCategories()
+                        subCategoryDao.insertSubCategories(subCategoryEntities)
+                    }
                     metadataDao.insertMetadata(
                         CatalogSyncMetadataEntity(key = "PRODUCT_CATALOG", lastSuccessfulSync = syncTime)
                     )

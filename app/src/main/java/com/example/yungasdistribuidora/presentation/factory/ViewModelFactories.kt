@@ -13,6 +13,7 @@ import com.example.yungasdistribuidora.domain.usecase.RegisterPresaleUseCase
 import com.example.yungasdistribuidora.presentation.clients.detail.ClientDetailViewModel
 import com.example.yungasdistribuidora.presentation.clients.form.ClientFormViewModel
 import com.example.yungasdistribuidora.presentation.clients.list.ClientsViewModel
+import com.example.yungasdistribuidora.presentation.delivery.DeliveryControlViewModel
 import com.example.yungasdistribuidora.presentation.presale.NewPresaleViewModel
 import com.example.yungasdistribuidora.presentation.productdetail.ProductDetailViewModel
 import com.example.yungasdistribuidora.presentation.products.ProductsViewModel
@@ -136,6 +137,22 @@ class PresaleDetailViewModelFactory(
         if (modelClass.isAssignableFrom(PresaleDetailViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
             return PresaleDetailViewModel(salesRepository, productRepository, clientRepository, saleId, isAdmin) as T
+        }
+        throw IllegalArgumentException("Unknown ViewModel class")
+    }
+}
+
+class DeliveryControlViewModelFactory(
+    private val salesRepository: SalesRepository,
+    private val productRepository: ProductRepository?,
+    private val clientRepository: ClientRepository,
+    private val saleId: String,
+    private val isAdmin: Boolean
+) : ViewModelProvider.Factory {
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        if (modelClass.isAssignableFrom(DeliveryControlViewModel::class.java)) {
+            @Suppress("UNCHECKED_CAST")
+            return DeliveryControlViewModel(salesRepository, productRepository, clientRepository, saleId, isAdmin) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

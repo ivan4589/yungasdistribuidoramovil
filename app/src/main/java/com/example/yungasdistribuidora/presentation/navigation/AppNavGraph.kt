@@ -24,6 +24,8 @@ import com.example.yungasdistribuidora.presentation.clients.form.ClientFormViewM
 import com.example.yungasdistribuidora.presentation.clients.list.ClientsScreen
 import com.example.yungasdistribuidora.presentation.clients.list.ClientsViewModel
 import com.example.yungasdistribuidora.presentation.components.ConnectionStatusBanner
+import com.example.yungasdistribuidora.presentation.delivery.DeliveryControlScreen
+import com.example.yungasdistribuidora.presentation.delivery.DeliveryControlViewModel
 import com.example.yungasdistribuidora.presentation.factory.*
 import com.example.yungasdistribuidora.presentation.lock.AppLockState
 import com.example.yungasdistribuidora.presentation.lock.AppUnlockScreen
@@ -100,17 +102,17 @@ fun AppNavGraph() {
                     viewModel = viewModel,
                     onNavigateOnline = { route ->
                         scope.launch {
-                        isOfflineMode = false
+                            isOfflineMode = false
                             authRepo.getCurrentUser().onSuccess { user ->
                                 currentUserName = user.name
                                 currentUserEmail = user.email
                                 currentUserRole = user.role
                             }
-                        appLockManager.requireUnlockAfterSessionRestore()
-                        app.realtimeManager.start()
-                        navController.navigate(route) {
-                            popUpTo("splash") { inclusive = true }
-                        }
+                            appLockManager.requireUnlockAfterSessionRestore()
+                            app.realtimeManager.start()
+                            navController.navigate(route) {
+                                popUpTo("splash") { inclusive = true }
+                            }
                         }
                     },
                     onNavigateOffline = { session ->
@@ -536,7 +538,8 @@ fun AppNavGraph() {
                         viewModel = viewModel,
                         isAdmin = isAdmin,
                         onNavigateBack = { navController.popBackStack() },
-                        onEdit = { navController.navigate("sales/$saleId/edit") }
+                        onEdit = { navController.navigate("sales/$saleId/edit") },
+                        onNavigateToDelivery = { navController.navigate("sales/$saleId/delivery") }
                     )
                 }
             }
@@ -564,6 +567,30 @@ fun AppNavGraph() {
                         viewModel = viewModel,
                         isAdmin = isAdmin,
                         canCreateClient = true,
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+            }
+
+            // Delivery Control Route
+            composable(
+                route = "sales/{id}/delivery",
+                arguments = listOf(navArgument("id") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val saleId = backStackEntry.arguments?.getString("id") ?: ""
+                val canViewSales = currentUserRole == UserRole.ADMIN || currentUserRole == UserRole.VENDEDOR
+                val isAdmin = currentUserRole == UserRole.ADMIN
+                if (!canViewSales) {
+                    LaunchedEffect(Unit) {
+                        navController.popBackStack()
+                    }
+                } else {
+                    val viewModel: DeliveryControlViewModel = viewModel(
+                        factory = DeliveryControlViewModelFactory(salesRepo, productRepo, clientRepo, saleId, isAdmin)
+                    )
+                    DeliveryControlScreen(
+                        viewModel = viewModel,
+                        isAdmin = isAdmin,
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }

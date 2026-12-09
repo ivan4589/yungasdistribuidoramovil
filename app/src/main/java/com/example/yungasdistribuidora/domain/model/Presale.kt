@@ -1,5 +1,7 @@
 package com.example.yungasdistribuidora.domain.model
 
+import com.example.yungasdistribuidora.util.roundToTwoDecimals
+
 enum class SaleModality(val displayName: String) {
     POR_COBRAR("Por Cobrar"),
     CONTADO("Contado"),
@@ -9,10 +11,11 @@ enum class SaleModality(val displayName: String) {
 data class PresaleItem(
     val product: Product,
     val quantity: Int,
-    val unitPrice: Double
+    val unitPrice: Double,
+    val isManualPrice: Boolean = false
 ) {
     val subtotal: Double
-        get() = quantity * unitPrice
+        get() = (quantity * unitPrice).roundToTwoDecimals()
 }
 
 data class PresaleDraft(

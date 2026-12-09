@@ -1,5 +1,7 @@
 package com.example.yungasdistribuidora.presentation.presale
 
+import com.example.yungasdistribuidora.ui.theme.PresaleColors
+import com.example.yungasdistribuidora.ui.theme.PresaleTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -15,7 +17,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -28,6 +29,19 @@ import com.example.yungasdistribuidora.domain.model.SaleModality
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewPresaleScreen(
+    viewModel: NewPresaleViewModel,
+    isAdmin: Boolean,
+    canCreateClient: Boolean,
+    onNavigateBack: () -> Unit
+) {
+    PresaleTheme {
+        NewPresaleScreenContent(viewModel, isAdmin, canCreateClient, onNavigateBack)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NewPresaleScreenContent(
     viewModel: NewPresaleViewModel,
     isAdmin: Boolean,
     canCreateClient: Boolean,
@@ -68,19 +82,19 @@ fun NewPresaleScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Nueva Preventa", color = Color.White) },
+                title = { Text("Nueva Preventa", color = PresaleColors.Text) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = Color.White)
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = PresaleColors.Text)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF103B56))
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PresaleColors.Header)
             )
         },
         bottomBar = {
             Surface(
                 tonalElevation = 8.dp,
-                color = Color(0xFF103B56),
+                color = PresaleColors.Header,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -91,16 +105,16 @@ fun NewPresaleScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("Total Bs. ${"%.2f".format(totalAmount)}", style = MaterialTheme.typography.titleMedium, color = Color(0xFF35D5B1))
-                        Text("Items: ${draft.items.size}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFA8B8C5))
+                        Text("Total Bs. ${"%.2f".format(totalAmount)}", style = MaterialTheme.typography.titleMedium, color = PresaleColors.Action)
+                        Text("Items: ${draft.items.size}", style = MaterialTheme.typography.bodySmall, color = PresaleColors.SecondaryText)
                     }
                     Button(
                         onClick = { viewModel.showConfirmDialog() },
                         enabled = draft.client != null && draft.items.isNotEmpty() && !isSubmitting,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF35D5B1), contentColor = Color(0xFF071E30))
+                        colors = ButtonDefaults.buttonColors(containerColor = PresaleColors.Action, contentColor = PresaleColors.Background)
                     ) {
                         if (isSubmitting) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color(0xFF071E30))
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = PresaleColors.Background)
                             Spacer(modifier = Modifier.width(8.dp))
                         }
                         Text("Registrar Preventa", style = MaterialTheme.typography.labelLarge)
@@ -114,19 +128,19 @@ fun NewPresaleScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(Color(0xFF071E30))
+                .background(PresaleColors.Background)
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // 1. Datos de Venta
-            Text("1. Datos de Venta", style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text("1. Datos de Venta", style = MaterialTheme.typography.titleMedium, color = PresaleColors.Text)
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF103B56)),
+                colors = CardDefaults.cardColors(containerColor = PresaleColors.Header),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Modalidad de Venta", style = MaterialTheme.typography.labelMedium, color = Color(0xFFA8B8C5))
+                    Text("Modalidad de Venta", style = MaterialTheme.typography.labelMedium, color = PresaleColors.SecondaryText)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -138,10 +152,10 @@ fun NewPresaleScreen(
                                 label = { Text(modality.displayName) },
                                 modifier = Modifier.weight(1f),
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = Color(0xFF087C69),
-                                    selectedLabelColor = Color.White,
-                                    containerColor = Color(0xFF071E30),
-                                    labelColor = Color(0xFFA8B8C5)
+                                    selectedContainerColor = PresaleColors.Action,
+                                    selectedLabelColor = PresaleColors.OnAction,
+                                    containerColor = PresaleColors.Background,
+                                    labelColor = PresaleColors.SecondaryText
                                 )
                             )
                         }
@@ -157,12 +171,12 @@ fun NewPresaleScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = Color(0xFF35D5B1),
-                                unfocusedBorderColor = Color(0xFFA8B8C5),
-                                focusedLabelColor = Color(0xFF35D5B1),
-                                unfocusedLabelColor = Color(0xFFA8B8C5),
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White
+                                focusedBorderColor = PresaleColors.Action,
+                                unfocusedBorderColor = PresaleColors.SecondaryText,
+                                focusedLabelColor = PresaleColors.Action,
+                                unfocusedLabelColor = PresaleColors.SecondaryText,
+                                focusedTextColor = PresaleColors.Text,
+                                unfocusedTextColor = PresaleColors.Text
                             )
                         )
                     }
@@ -195,9 +209,9 @@ fun NewPresaleScreen(
             }
 
             // 2. Cliente (Search bar instead of button)
-            Text("2. Cliente", style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text("2. Cliente", style = MaterialTheme.typography.titleMedium, color = PresaleColors.Text)
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF103B56)),
+                colors = CardDefaults.cardColors(containerColor = PresaleColors.Header),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -211,21 +225,21 @@ fun NewPresaleScreen(
                             onValueChange = viewModel::setClientSearchQuery,
                             label = { Text("Buscar o seleccionar cliente...") },
                             modifier = Modifier.weight(1f),
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFFA8B8C5)) },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = PresaleColors.SecondaryText) },
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = Color(0xFF35D5B1),
-                                unfocusedBorderColor = Color(0xFFA8B8C5),
-                                focusedLabelColor = Color(0xFF35D5B1),
-                                unfocusedLabelColor = Color(0xFFA8B8C5),
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White
+                                focusedBorderColor = PresaleColors.Action,
+                                unfocusedBorderColor = PresaleColors.SecondaryText,
+                                focusedLabelColor = PresaleColors.Action,
+                                unfocusedLabelColor = PresaleColors.SecondaryText,
+                                focusedTextColor = PresaleColors.Text,
+                                unfocusedTextColor = PresaleColors.Text
                             )
                         )
                         if (canCreateClient) {
                             Button(
                                 onClick = { viewModel.openClientForm() },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF35D5B1), contentColor = Color(0xFF071E30))
+                                colors = ButtonDefaults.buttonColors(containerColor = PresaleColors.Action, contentColor = PresaleColors.Background)
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -236,7 +250,7 @@ fun NewPresaleScreen(
 
                     if (draft.client != null) {
                         Surface(
-                            color = Color(0xFF087C69),
+                            color = PresaleColors.SuccessContainer,
                             shape = MaterialTheme.shapes.small,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -246,13 +260,13 @@ fun NewPresaleScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column {
-                                    Text("Seleccionado: ${draft.client?.fullName}", style = MaterialTheme.typography.bodyLarge, color = Color.White)
+                                    Text("Seleccionado: ${draft.client?.fullName}", style = MaterialTheme.typography.bodyLarge, color = PresaleColors.Text)
                                     if (!draft.client?.alias.isNullOrBlank()) {
-                                        Text("Alias: ${draft.client?.alias}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFA8B8C5))
+                                        Text("Alias: ${draft.client?.alias}", style = MaterialTheme.typography.bodySmall, color = PresaleColors.SecondaryText)
                                     }
                                 }
                                 TextButton(onClick = { viewModel.selectClient(null) }) {
-                                    Text("Cambiar", color = Color(0xFF35D5B1))
+                                    Text("Cambiar", color = PresaleColors.Action)
                                 }
                             }
                         }
@@ -273,12 +287,12 @@ fun NewPresaleScreen(
                                             viewModel.selectClient(client)
                                             viewModel.setClientSearchQuery("")
                                         },
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF071E30))
+                                    colors = CardDefaults.cardColors(containerColor = PresaleColors.Background)
                                 ) {
                                     Column(modifier = Modifier.padding(8.dp)) {
-                                        Text(client.fullName, style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                                        Text(client.fullName, style = MaterialTheme.typography.bodyMedium, color = PresaleColors.Text)
                                         if (!client.alias.isNullOrBlank()) {
-                                            Text("Alias: ${client.alias}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFA8B8C5))
+                                            Text("Alias: ${client.alias}", style = MaterialTheme.typography.bodySmall, color = PresaleColors.SecondaryText)
                                         }
                                     }
                                 }
@@ -289,9 +303,9 @@ fun NewPresaleScreen(
             }
 
             // 3. Productos (Search bar and inline product cards)
-            Text("3. Productos", style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text("3. Productos", style = MaterialTheme.typography.titleMedium, color = PresaleColors.Text)
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF103B56)),
+                colors = CardDefaults.cardColors(containerColor = PresaleColors.Header),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -300,15 +314,15 @@ fun NewPresaleScreen(
                         onValueChange = viewModel::setProductSearchQuery,
                         label = { Text("Buscar producto para agregar...") },
                         modifier = Modifier.fillMaxWidth(),
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFFA8B8C5)) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = PresaleColors.SecondaryText) },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color(0xFF35D5B1),
-                            unfocusedBorderColor = Color(0xFFA8B8C5),
-                            focusedLabelColor = Color(0xFF35D5B1),
-                            unfocusedLabelColor = Color(0xFFA8B8C5),
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
+                            focusedBorderColor = PresaleColors.Action,
+                            unfocusedBorderColor = PresaleColors.SecondaryText,
+                            focusedLabelColor = PresaleColors.Action,
+                            unfocusedLabelColor = PresaleColors.SecondaryText,
+                            focusedTextColor = PresaleColors.Text,
+                            unfocusedTextColor = PresaleColors.Text
                         )
                     )
 
@@ -334,16 +348,16 @@ fun NewPresaleScreen(
             }
 
             // Products in Presale List
-            Text("Productos en Preventa (${draft.items.size})", style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text("Productos en Preventa (${draft.items.size})", style = MaterialTheme.typography.titleMedium, color = PresaleColors.Text)
             if (draft.items.isEmpty()) {
                 Box(modifier = Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
-                    Text("No hay productos agregados", color = Color(0xFFA8B8C5))
+                    Text("No hay productos agregados", color = PresaleColors.SecondaryText)
                 }
             } else {
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     draft.items.forEach { item ->
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF103B56)),
+                            colors = CardDefaults.cardColors(containerColor = PresaleColors.Header),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -354,15 +368,15 @@ fun NewPresaleScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(item.product.name, style = MaterialTheme.typography.bodyLarge, color = Color.White)
-                                    Text("Bs. ${"%.2f".format(item.unitPrice)} x ${item.quantity} = Bs. ${"%.2f".format(item.subtotal)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF35D5B1))
+                                    Text(item.product.name, style = MaterialTheme.typography.bodyLarge, color = PresaleColors.Text)
+                                    Text("Bs. ${"%.2f".format(item.unitPrice)} x ${item.quantity} = Bs. ${"%.2f".format(item.subtotal)}", style = MaterialTheme.typography.bodySmall, color = PresaleColors.Action)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(onClick = { editingItem = item }) {
-                                        Icon(Icons.Default.Edit, contentDescription = "Editar", tint = Color(0xFF35D5B1))
+                                        Icon(Icons.Default.Edit, contentDescription = "Editar", tint = PresaleColors.Action)
                                     }
                                     IconButton(onClick = { viewModel.removeItem(item.product.id) }) {
-                                        Icon(Icons.Default.Delete, contentDescription = "Eliminar", tint = Color(0xFFEF5350))
+                                        Icon(Icons.Default.Delete, contentDescription = "Eliminar", tint = PresaleColors.Error)
                                     }
                                 }
                             }
@@ -372,7 +386,7 @@ fun NewPresaleScreen(
             }
 
             // Resumen
-            Text("Resumen", style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text("Resumen", style = MaterialTheme.typography.titleMedium, color = PresaleColors.Text)
             OutlinedTextField(
                 value = draft.observations,
                 onValueChange = viewModel::setObservations,
@@ -380,12 +394,12 @@ fun NewPresaleScreen(
                 label = { Text("Observaciones de la Preventa") },
                 minLines = 2,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF35D5B1),
-                    unfocusedBorderColor = Color(0xFFA8B8C5),
-                    focusedLabelColor = Color(0xFF35D5B1),
-                    unfocusedLabelColor = Color(0xFFA8B8C5),
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White
+                    focusedBorderColor = PresaleColors.Action,
+                    unfocusedBorderColor = PresaleColors.SecondaryText,
+                    focusedLabelColor = PresaleColors.Action,
+                    unfocusedLabelColor = PresaleColors.SecondaryText,
+                    focusedTextColor = PresaleColors.Text,
+                    unfocusedTextColor = PresaleColors.Text
                 )
             )
         }
@@ -400,12 +414,12 @@ fun NewPresaleScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Cliente: ${draft.client?.fullName ?: "N/D"}")
                     Text("Productos: ${draft.items.size} ítems")
-                    Text("Total: Bs. ${"%.2f".format(totalAmount)}")
+                    Text("Total: Bs. ${"%.2f".format(totalAmount)}", color = PresaleColors.Action, style = MaterialTheme.typography.titleMedium)
                     Text("Modalidad: ${draft.modality.displayName}")
                 }
             },
             confirmButton = {
-                Button(onClick = { viewModel.registerSale() }) {
+                Button(onClick = { viewModel.registerSale() }, colors = ButtonDefaults.buttonColors(containerColor = PresaleColors.Success, contentColor = PresaleColors.OnAction)) {
                     Text("Registrar")
                 }
             },
@@ -425,7 +439,7 @@ fun NewPresaleScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("N.º: ${sale.saleNumber}")
-                    Text("Total: Bs. ${"%.2f".format(sale.total)}")
+                    Text("Total: Bs. ${"%.2f".format(sale.total)}", color = PresaleColors.Action, style = MaterialTheme.typography.titleMedium)
                     Text("Estado: ${sale.status}")
                 }
             },
@@ -628,7 +642,7 @@ fun InlineProductCard(
     var qtyStr by remember { mutableStateOf("1") }
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF071E30)),
+        colors = CardDefaults.cardColors(containerColor = PresaleColors.Background),
         modifier = Modifier
             .width(180.dp)
             .height(210.dp)
@@ -653,19 +667,19 @@ fun InlineProductCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
-                            .background(Color(0xFF103B56)),
+                            .background(PresaleColors.Header),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = Color(0xFFA8B8C5))
+                        Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = PresaleColors.SecondaryText)
                     }
                 }
-                Text(product.name, style = MaterialTheme.typography.bodySmall, color = Color.White, maxLines = 2)
-                Text("Código: ${product.code}", style = MaterialTheme.typography.labelSmall, color = Color(0xFFA8B8C5))
-                Text("Stock: ${product.availableStock.toInt()}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF35D5B1))
+                Text(product.name, style = MaterialTheme.typography.bodySmall, color = PresaleColors.Text, maxLines = 2)
+                Text("Código: ${product.code}", style = MaterialTheme.typography.labelSmall, color = PresaleColors.SecondaryText)
+                Text("Stock: ${product.availableStock.toInt()}", style = MaterialTheme.typography.labelSmall, color = PresaleColors.Action)
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Precio unitario", style = MaterialTheme.typography.labelSmall, color = Color(0xFFA8B8C5))
+                Text("Precio unitario", style = MaterialTheme.typography.labelSmall, color = PresaleColors.SecondaryText)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -683,7 +697,7 @@ fun InlineProductCard(
                             val q = qtyStr.toIntOrNull() ?: 1
                             onAdd(q, product.priceNormal)
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF35D5B1), contentColor = Color(0xFF071E30)),
+                        colors = ButtonDefaults.buttonColors(containerColor = PresaleColors.Action, contentColor = PresaleColors.Background),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text("Añadir", style = MaterialTheme.typography.labelSmall)

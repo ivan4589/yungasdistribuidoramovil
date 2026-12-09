@@ -1,5 +1,7 @@
 package com.example.yungasdistribuidora.presentation.sales
 
+import com.example.yungasdistribuidora.ui.theme.PresaleColors
+import com.example.yungasdistribuidora.ui.theme.PresaleTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -11,13 +13,27 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.yungasdistribuidora.presentation.components.YungasBottomBar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MyPresalesScreen(
+    viewModel: MyPresalesViewModel,
+    isAdmin: Boolean,
+    onNavigateBack: () -> Unit,
+    onNavigateToDetail: (String) -> Unit,
+    onNavigateToNewPresale: () -> Unit,
+    onNavigate: (String) -> Unit
+) {
+    PresaleTheme {
+        MyPresalesScreenContent(viewModel, isAdmin, onNavigateBack, onNavigateToDetail, onNavigateToNewPresale, onNavigate)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MyPresalesScreenContent(
     viewModel: MyPresalesViewModel,
     isAdmin: Boolean,
     onNavigateBack: () -> Unit,
@@ -48,10 +64,10 @@ fun MyPresalesScreen(
             TopAppBar(
                 title = { Text("Mis Preventas y Ventas") },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF103B56),
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White,
-                    actionIconContentColor = Color.White
+                    containerColor = PresaleColors.Header,
+                    titleContentColor = PresaleColors.Text,
+                    navigationIconContentColor = PresaleColors.Text,
+                    actionIconContentColor = PresaleColors.Text
                 ),
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
@@ -75,8 +91,8 @@ fun MyPresalesScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onNavigateToNewPresale,
-                containerColor = Color(0xFF35D5B1),
-                contentColor = Color(0xFF071E30)
+                containerColor = PresaleColors.Action,
+                contentColor = PresaleColors.Background
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Nueva Preventa")
             }
@@ -87,7 +103,7 @@ fun MyPresalesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(Color(0xFF071E30))
+                .background(PresaleColors.Background)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -96,14 +112,14 @@ fun MyPresalesScreen(
                 value = searchQuery,
                 onValueChange = viewModel::setSearchQuery,
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Buscar por N.º, cliente u observaciones...", color = Color(0xFFA8B8C5)) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFFA8B8C5)) },
+                placeholder = { Text("Buscar por N.º, cliente u observaciones...", color = PresaleColors.SecondaryText) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = PresaleColors.SecondaryText) },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF35D5B1),
-                    unfocusedBorderColor = Color(0xFFA8B8C5).copy(alpha = 0.5f),
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White
+                    focusedBorderColor = PresaleColors.Action,
+                    unfocusedBorderColor = PresaleColors.Outline,
+                    focusedTextColor = PresaleColors.Text,
+                    unfocusedTextColor = PresaleColors.Text
                 )
             )
 
@@ -139,14 +155,14 @@ fun MyPresalesScreen(
 
             if (isLoading && sales.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Color(0xFF35D5B1))
+                    CircularProgressIndicator(color = PresaleColors.Action)
                 }
             } else if (sales.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(64.dp), tint = Color(0xFFA8B8C5))
+                        Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(64.dp), tint = PresaleColors.SecondaryText)
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("No se encontraron preventas", color = Color(0xFFA8B8C5), style = MaterialTheme.typography.bodyLarge)
+                        Text("No se encontraron preventas", color = PresaleColors.SecondaryText, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             } else {
@@ -160,7 +176,7 @@ fun MyPresalesScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onNavigateToDetail(sale.id) },
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF13324C)),
+                            colors = CardDefaults.cardColors(containerColor = PresaleColors.Card),
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
                             Column(
@@ -174,19 +190,20 @@ fun MyPresalesScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("N.º ${sale.saleNumber}", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                                    Text("Bs. ${"%.2f".format(sale.total)}", style = MaterialTheme.typography.titleMedium, color = Color(0xFF35D5B1))
+                                    Text("N.º ${sale.saleNumber}", style = MaterialTheme.typography.titleMedium, color = PresaleColors.Text)
+                                    Text("Bs. ${"%.2f".format(sale.total)}", style = MaterialTheme.typography.titleMedium, color = PresaleColors.Action)
                                 }
-                                Text("Cliente: ${sale.clientName ?: sale.clientId}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFA8B8C5))
+                                Text("Cliente: ${sale.clientName ?: sale.clientId}", style = MaterialTheme.typography.bodyMedium, color = PresaleColors.SecondaryText)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Surface(
                                         color = when (sale.status) {
-                                            "CONFIRMED" -> Color(0xFF087C69)
-                                            "PENDING" -> Color(0xFFF5B942)
-                                            else -> Color(0xFFEF5350)
+                                            "CONFIRMED" -> PresaleColors.SuccessContainer
+                                            "PENDING" -> PresaleColors.WarningContainer
+                                            "DELIVERED" -> PresaleColors.SuccessContainer
+                                            else -> PresaleColors.ErrorContainer
                                         },
                                         shape = MaterialTheme.shapes.extraSmall
                                     ) {
@@ -194,10 +211,14 @@ fun MyPresalesScreen(
                                             text = "Estado: ${sale.status}",
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = Color.White
+                                            color = when (sale.status) {
+                                                "CONFIRMED", "DELIVERED" -> PresaleColors.Success
+                                                "PENDING" -> PresaleColors.Warning
+                                                else -> PresaleColors.Error
+                                            }
                                         )
                                     }
-                                    Text("Pago: ${sale.paymentStatus}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFA8B8C5))
+                                    Text("Pago: ${sale.paymentStatus}", style = MaterialTheme.typography.bodySmall, color = PresaleColors.SecondaryText)
                                 }
                             }
                         }

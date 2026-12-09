@@ -1,13 +1,13 @@
 package com.example.yungasdistribuidora.presentation.presale
 
 import androidx.lifecycle.ViewModel
-import com.example.yungasdistribuidora.util.ErrorMapper
 import androidx.lifecycle.viewModelScope
 import com.example.yungasdistribuidora.data.local.bonus.BonusRuleEntity
 import com.example.yungasdistribuidora.data.remote.dto.BonusAllocationRequestDto
+import com.example.yungasdistribuidora.data.remote.dto.CreateSaleRequestDto
 import com.example.yungasdistribuidora.data.remote.dto.SaleResponseDto
-import com.example.yungasdistribuidora.data.remote.dto.forUpdate
 import com.example.yungasdistribuidora.data.remote.dto.client.CreateClientRequest
+import com.example.yungasdistribuidora.data.remote.dto.forUpdate
 import com.example.yungasdistribuidora.domain.model.*
 import com.example.yungasdistribuidora.domain.repository.BonusRuleRepository
 import com.example.yungasdistribuidora.domain.repository.ClientRepository
@@ -17,17 +17,26 @@ import com.example.yungasdistribuidora.domain.repository.SalesRepository
 import com.example.yungasdistribuidora.domain.usecase.CalculateBonusUseCase
 import com.example.yungasdistribuidora.domain.usecase.CalculateProductPriceUseCase
 import com.example.yungasdistribuidora.domain.usecase.RegisterPresaleUseCase
+import com.example.yungasdistribuidora.util.ErrorMapper
 import com.example.yungasdistribuidora.util.roundToTwoDecimals
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.util.*
+
+data class PriceConflictState(
+    val product: Product,
+    val existingQty: Int,
+    val existingPrice: Double,
+    val newQty: Int,
+    val newPrice: Double
+)
 
 class NewPresaleViewModel(
     private val clientRepository: ClientRepository,
     private val productRepository: ProductRepository,
     private val presaleRepository: PresaleRepository,
     private val bonusRuleRepository: BonusRuleRepository,
-    private val isAdmin: Boolean = false,
+    val isAdmin: Boolean = false,
     private val calculateProductPriceUseCase: CalculateProductPriceUseCase = CalculateProductPriceUseCase(),
     private val calculateBonusUseCase: CalculateBonusUseCase = CalculateBonusUseCase(),
     private val registerPresaleUseCase: RegisterPresaleUseCase = RegisterPresaleUseCase(),
@@ -78,6 +87,9 @@ class NewPresaleViewModel(
     private val _isConfirmDialogVisible = MutableStateFlow(false)
     val isConfirmDialogVisible = _isConfirmDialogVisible.asStateFlow()
 
+    private val _priceConflictState = MutableStateFlow<PriceConflictState?>(null)
+    val priceConflictState = _priceConflictState.asStateFlow()
+
     private val _isSubmitting = MutableStateFlow(false)
     val isSubmitting = _isSubmitting.asStateFlow()
 
@@ -93,22 +105,34 @@ class NewPresaleViewModel(
     private var idempotencyKey: String = UUID.randomUUID().toString()
     val isEditing: Boolean get() = editingSaleId != null
     private var originalSale: SaleResponseDto? = null
-    private var lastSubmittedRequest: com.example.yungasdistribuidora.data.remote.dto.CreateSaleRequestDto? = null
+    private var lastSubmittedRequest: CreateSaleRequestDto? = null
 
     val filteredClients = combine(_clients, _clientSearchQuery) { list, query ->
-        if (query.isBlank()) list
+        if (query.isBlank()) emptyList()
         else {
             val q = query.lowercase().trim()
-            list.filter { it.fullName.lowercase().contains(q) || (it.alias?.lowercase()?.contains(q) == true) || (it.phone?.contains(q) == true) }
+            list.filter { client ->
+                client.fullName.lowercase().contains(q) ||
+                (client.alias?.lowercase()?.contains(q) == true) ||
+                (client.phone?.contains(q) == true)
+            }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val filteredProducts = combine(_products, _productSearchQuery) { list, query ->
-        val inStockList = list.filter { it.availableStock > 0.0 }
-        if (query.isBlank()) inStockList
+        if (query.isBlank()) emptyList()
         else {
             val q = query.lowercase().trim()
-            inStockList.filter { it.name.lowercase().contains(q) || it.code.lowercase().contains(q) }
+            val inStockList = list.filter { it.availableStock > 0.0 }
+            inStockList.filter { prod ->
+                prod.name.lowercase().contains(q) ||
+                prod.code.lowercase().contains(q) ||
+                (prod.description?.lowercase()?.contains(q) == true) ||
+                prod.unit.lowercase().contains(q) ||
+                (prod.weight?.lowercase()?.contains(q) == true) ||
+                (prod.categoryName?.lowercase()?.contains(q) == true) ||
+                (prod.subCategoryName?.lowercase()?.contains(q) == true)
+            }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -123,6 +147,10 @@ class NewPresaleViewModel(
         val discountVal = disc.toDoubleOrNull() ?: 0.0
         maxOf(sub - discountVal, 0.0).roundToTwoDecimals()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+
+    val totalUnitsCount: StateFlow<Int> = _draft.map { d ->
+        d.items.sumOf { it.quantity }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     init {
         loadInitialData()
@@ -194,6 +222,10 @@ class NewPresaleViewModel(
         _productSearchQuery.value = query
     }
 
+    fun calculatePrice(product: Product, quantity: Double = 1.0): Double {
+        return calculateProductPriceUseCase(product, _draft.value.client?.type?.name, quantity)
+    }
+
     fun selectClient(client: Client?) {
         val currentDraft = _draft.value
         val updatedItems = currentDraft.items.map { item ->
@@ -242,29 +274,63 @@ class NewPresaleViewModel(
         val prod = selectedProductForAdd.value ?: return
         val qty = addQuantityInput.value.toIntOrNull() ?: 1
         if (qty < 1) return
+
         val autoPrice = calculateProductPriceUseCase(prod, _draft.value.client?.type?.name, qty.toDouble())
         val inputPrice = addPriceInput.value.toDoubleOrNull()
-        val isManual = isAdmin && inputPrice != null && inputPrice != autoPrice
+        val isManual = isAdmin && inputPrice != null && inputPrice != autoPrice && inputPrice >= 0.0
         val finalPrice = if (isManual && inputPrice != null) inputPrice.roundToTwoDecimals() else autoPrice
 
         val currentDraft = _draft.value
-        val existingItemIndex = currentDraft.items.indexOfFirst { it.product.id == prod.id }
-        val newItems = if (existingItemIndex >= 0) {
-            currentDraft.items.toMutableList().apply {
-                val existing = this[existingItemIndex]
-                val newQty = existing.quantity + qty
-                val manual = existing.isManualPrice || isManual
-                val updatedPrice = if (manual) existing.unitPrice else calculateProductPriceUseCase(prod, currentDraft.client?.type?.name, newQty.toDouble())
-                this[existingItemIndex] = existing.copy(quantity = newQty, unitPrice = updatedPrice, isManualPrice = manual)
+        val existingItem = currentDraft.items.find { it.product.id == prod.id }
+
+        if (existingItem != null) {
+            val accumulatedQty = existingItem.quantity + qty
+            if (existingItem.isManualPrice && isManual && existingItem.unitPrice != finalPrice) {
+                _priceConflictState.value = PriceConflictState(prod, existingItem.quantity, existingItem.unitPrice, qty, finalPrice)
+                return
             }
+            val newItems = currentDraft.items.map { item ->
+                if (item.product.id == prod.id) {
+                    val manual = item.isManualPrice || isManual
+                    val updatedPrice = if (manual) {
+                        if (isManual && inputPrice != null) inputPrice.roundToTwoDecimals() else item.unitPrice
+                    } else {
+                        calculateProductPriceUseCase(prod, currentDraft.client?.type?.name, accumulatedQty.toDouble())
+                    }
+                    item.copy(quantity = accumulatedQty, unitPrice = updatedPrice, isManualPrice = manual)
+                } else item
+            }
+            _draft.value = currentDraft.copy(items = newItems)
         } else {
-            currentDraft.items + PresaleItem(prod, qty, finalPrice, isManualPrice = isManual)
+            val newItems = currentDraft.items + PresaleItem(prod, qty, finalPrice, isManualPrice = isManual)
+            _draft.value = currentDraft.copy(items = newItems)
         }
-        _draft.value = currentDraft.copy(items = newItems)
 
         selectedProductForAdd.value = null
         addQuantityInput.value = "1"
         addPriceInput.value = ""
+        _productSearchQuery.value = ""
+    }
+
+    fun resolvePriceConflict(chosenPrice: Double) {
+        val conflict = _priceConflictState.value ?: return
+        val currentDraft = _draft.value
+        val accumulatedQty = conflict.existingQty + conflict.newQty
+        val newItems = currentDraft.items.map { item ->
+            if (item.product.id == conflict.product.id) {
+                item.copy(quantity = accumulatedQty, unitPrice = chosenPrice.roundToTwoDecimals(), isManualPrice = true)
+            } else item
+        }
+        _draft.value = currentDraft.copy(items = newItems)
+        _priceConflictState.value = null
+        selectedProductForAdd.value = null
+        addQuantityInput.value = "1"
+        addPriceInput.value = ""
+        _productSearchQuery.value = ""
+    }
+
+    fun dismissPriceConflict() {
+        _priceConflictState.value = null
     }
 
     fun updateItemDetails(productId: String, quantity: Int, unitPrice: Double) {
@@ -313,6 +379,10 @@ class NewPresaleViewModel(
     }
 
     fun showConfirmDialog() {
+        if (selectedProductForAdd.value != null) {
+            _errorMessage.value = "Tiene un producto seleccionado en la tarjeta temporal sin agregar. Agregue el producto o cancele la selección antes de registrar."
+            return
+        }
         _isConfirmDialogVisible.value = true
     }
 
@@ -356,7 +426,7 @@ class NewPresaleViewModel(
             _errorMessage.value = "La preventa no está disponible para editar"
             return
         }
-        val discVal = discountInput.value.toDoubleOrNull() ?: 0.0
+        discountInput.value = "0"
 
         val allocatedList = _allocatedBonuses.value.map { (prodId, qty) -> BonusAllocationRequestDto(prodId, qty) }
         val productSubCategoryMap = _products.value.associate { it.id to (it.subCategoryId ?: "") }
@@ -364,7 +434,7 @@ class NewPresaleViewModel(
         val validationResult = registerPresaleUseCase.validateAndBuildRequest(
             draft = _draft.value,
             isAdmin = isAdmin,
-            discountInput = discVal,
+            discountInput = 0.0,
             paymentMethod = paymentMethodInput.value,
             paymentReference = paymentReferenceInput.value,
             dueDateStr = dueDateInput.value,

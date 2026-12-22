@@ -2,6 +2,7 @@ package com.example.yungasdistribuidora.presentation.sales
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,12 +20,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.yungasdistribuidora.ui.theme.PresaleColors
+import com.example.yungasdistribuidora.ui.theme.PresaleTheme
 import com.example.yungasdistribuidora.util.formatCurrencyBs
-
-private val DarkBlueHeader = Color(0xFF1A237E)
-private val TurquoisePrimary = Color(0xFF00ACC1)
-private val GreenCompleted = Color(0xFF2E7D32)
-private val RedCancelled = Color(0xFFD32F2F)
 
 fun translateSaleStatus(status: String?): String {
     return when (status?.uppercase()?.trim()) {
@@ -55,6 +53,26 @@ fun translateSaleType(type: String?): String {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PresaleDetailScreen(
+    viewModel: PresaleDetailViewModel,
+    isAdmin: Boolean,
+    onNavigateBack: () -> Unit,
+    onEdit: () -> Unit,
+    onNavigateToDelivery: () -> Unit
+) {
+    PresaleTheme {
+        PresaleDetailScreenContent(
+            viewModel = viewModel,
+            isAdmin = isAdmin,
+            onNavigateBack = onNavigateBack,
+            onEdit = onEdit,
+            onNavigateToDelivery = onNavigateToDelivery
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PresaleDetailScreenContent(
     viewModel: PresaleDetailViewModel,
     isAdmin: Boolean,
     onNavigateBack: () -> Unit,
@@ -102,28 +120,28 @@ fun PresaleDetailScreen(
                     Column {
                         Text(
                             text = "Detalle de Preventa ${sale?.saleNumber ?: ""}",
-                            color = Color.White,
+                            color = PresaleColors.Text,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = sale?.clientName ?: "Cargando...",
-                            color = Color.White.copy(alpha = 0.8f),
+                            color = PresaleColors.SecondaryText,
                             fontSize = 13.sp
                         )
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = Color.White)
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = PresaleColors.Text)
                     }
                 },
                 actions = {
                     IconButton(onClick = { viewModel.loadSale(); viewModel.loadDelivery() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = Color.White)
+                        Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = PresaleColors.Text)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = DarkBlueHeader)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PresaleColors.Header)
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -132,9 +150,10 @@ fun PresaleDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .background(PresaleColors.Background)
         ) {
             if (isLoading && sale == null) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = PresaleColors.Action)
             } else if (sale != null) {
                 val currentSale = sale!!
                 val isConfirmed = currentSale.status == "CONFIRMED"
@@ -151,6 +170,7 @@ fun PresaleDetailScreen(
                     // Header Commercial Details Card
                     Card(
                         modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = PresaleColors.Card),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column(
@@ -165,23 +185,24 @@ fun PresaleDetailScreen(
                                 Text(
                                     text = currentSale.clientName ?: "Cliente",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp,
-                                    color = DarkBlueHeader
+                                    fontSize = 18.sp,
+                                    color = PresaleColors.Text,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
 
-                                val statusBg = when (currentSale.status) {
-                                    "CONFIRMED" -> GreenCompleted
-                                    "CANCELLED" -> RedCancelled
-                                    else -> TurquoisePrimary
+                                val (statusText, statusBg, statusFg) = when (currentSale.status) {
+                                    "CONFIRMED" -> Triple(translateSaleStatus(currentSale.status), PresaleColors.SuccessContainer, PresaleColors.Success)
+                                    "CANCELLED" -> Triple(translateSaleStatus(currentSale.status), PresaleColors.ErrorContainer, PresaleColors.Error)
+                                    else -> Triple(translateSaleStatus(currentSale.status), PresaleColors.WarningContainer, PresaleColors.Warning)
                                 }
 
                                 Surface(
-                                    color = statusBg.copy(alpha = 0.15f),
+                                    color = statusBg,
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
                                     Text(
-                                        text = translateSaleStatus(currentSale.status),
-                                        color = statusBg,
+                                        text = statusText,
+                                        color = statusFg,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -189,25 +210,27 @@ fun PresaleDetailScreen(
                                 }
                             }
 
-                            HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                            HorizontalDivider(color = PresaleColors.Outline.copy(alpha = 0.3f))
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Column {
-                                    Text(text = "Tipo Cliente", fontSize = 11.sp, color = Color.Gray)
-                                    Text(text = clientType ?: "Normal", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                    Text(text = "Tipo Cliente", fontSize = 11.sp, color = PresaleColors.SecondaryText)
+                                    Text(text = clientType ?: "Normal", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = PresaleColors.Text)
                                 }
                                 Column {
-                                    Text(text = "Modalidad", fontSize = 11.sp, color = Color.Gray)
-                                    Text(text = translateSaleType(currentSale.saleType), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                    Text(text = "Modalidad", fontSize = 11.sp, color = PresaleColors.SecondaryText)
+                                    Text(text = translateSaleType(currentSale.saleType), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = PresaleColors.Text)
                                 }
                                 Column {
-                                    Text(text = "Estado Pago", fontSize = 11.sp, color = Color.Gray)
-                                    Text(text = translatePaymentStatus(currentSale.paymentStatus), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                    Text(text = "Estado Pago", fontSize = 11.sp, color = PresaleColors.SecondaryText)
+                                    Text(text = translatePaymentStatus(currentSale.paymentStatus), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = PresaleColors.Text)
                                 }
                             }
+
+                            HorizontalDivider(color = PresaleColors.Outline.copy(alpha = 0.3f))
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -215,23 +238,45 @@ fun PresaleDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column {
-                                    Text(text = "Total Preventa", fontSize = 12.sp, color = Color.Gray)
+                                    Text(text = "Total Preventa", fontSize = 12.sp, color = PresaleColors.SecondaryText)
                                     Text(
                                         text = currentSale.total.formatCurrencyBs(),
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 20.sp,
-                                        color = DarkBlueHeader
+                                        fontSize = 22.sp,
+                                        color = PresaleColors.Action
                                     )
                                 }
+                            }
 
-                                if (!currentSale.observations.isNullOrBlank()) {
+                            HorizontalDivider(color = PresaleColors.Outline.copy(alpha = 0.3f))
+
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Description,
+                                        contentDescription = null,
+                                        tint = PresaleColors.Action,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                     Text(
-                                        text = "Obs: ${currentSale.observations}",
+                                        text = "Observaciones",
                                         fontSize = 12.sp,
-                                        color = Color.DarkGray,
-                                        maxLines = 2
+                                        fontWeight = FontWeight.Bold,
+                                        color = PresaleColors.SecondaryText
                                     )
                                 }
+                                Text(
+                                    text = if (!currentSale.observations.isNullOrBlank()) currentSale.observations!! else "Sin observaciones",
+                                    fontSize = 13.sp,
+                                    color = if (!currentSale.observations.isNullOrBlank()) PresaleColors.Text else PresaleColors.SecondaryText.copy(alpha = 0.6f),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
                             }
                         }
                     }
@@ -251,11 +296,17 @@ fun PresaleDetailScreen(
                                     onNavigateToDelivery()
                                 },
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = TurquoisePrimary)
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PresaleColors.Action,
+                                    contentColor = PresaleColors.Background
+                                )
                             ) {
                                 Icon(Icons.Default.LocalShipping, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(if (delivery?.deliveryMode == true) "Control Entregas" else "Iniciar Ruta")
+                                Text(
+                                    text = if (delivery?.deliveryMode == true) "Control Entregas" else "Iniciar Ruta",
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
 
                             // Button: Editar Pedido
@@ -263,11 +314,12 @@ fun PresaleDetailScreen(
                                 OutlinedButton(
                                     onClick = onEdit,
                                     modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkBlueHeader)
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PresaleColors.Action),
+                                    border = BorderStroke(1.dp, PresaleColors.Action)
                                 ) {
                                     Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Editar Pedido")
+                                    Text("Editar Pedido", fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -289,11 +341,14 @@ fun PresaleDetailScreen(
                                         }
                                     },
                                     modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.buttonColors(containerColor = GreenCompleted)
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = PresaleColors.Success,
+                                        contentColor = PresaleColors.Background
+                                    )
                                 ) {
                                     Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Confirmar Venta")
+                                    Text("Confirmar Venta", fontWeight = FontWeight.Bold)
                                 }
                             }
 
@@ -305,11 +360,12 @@ fun PresaleDetailScreen(
                                         savePdfLauncher.launch(defaultFileName)
                                     },
                                     modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkBlueHeader)
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PresaleColors.Action),
+                                    border = BorderStroke(1.dp, PresaleColors.Action)
                                 ) {
                                     Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Ver PDF")
+                                    Text("Ver PDF", fontWeight = FontWeight.Bold)
                                 }
                             }
 
@@ -318,11 +374,12 @@ fun PresaleDetailScreen(
                                 OutlinedButton(
                                     onClick = { viewModel.sendWhatsapp(resend = true) },
                                     modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = GreenCompleted)
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PresaleColors.Success),
+                                    border = BorderStroke(1.dp, PresaleColors.Success)
                                 ) {
                                     Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("WhatsApp")
+                                    Text("WhatsApp", fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -331,11 +388,12 @@ fun PresaleDetailScreen(
                             OutlinedButton(
                                 onClick = { showCancelDialog = true },
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = RedCancelled)
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = PresaleColors.Error),
+                                border = BorderStroke(1.dp, PresaleColors.Error)
                             ) {
                                 Icon(Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Cancelar Preventa")
+                                Text("Cancelar Preventa", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -345,12 +403,12 @@ fun PresaleDetailScreen(
                         text = "Detalle de Productos",
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
-                        color = DarkBlueHeader
+                        color = PresaleColors.Text
                     )
 
                     val details = currentSale.details.orEmpty()
                     if (details.isEmpty()) {
-                        Text(text = "No hay productos registrados.", color = Color.Gray)
+                        Text(text = "No hay productos registrados.", color = PresaleColors.SecondaryText)
                     } else {
                         LazyColumn(
                             modifier = Modifier.weight(1f),
@@ -359,7 +417,7 @@ fun PresaleDetailScreen(
                             items(details, key = { it.id }) { item ->
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                    colors = CardDefaults.cardColors(containerColor = PresaleColors.Card),
                                     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                                 ) {
                                     Row(
@@ -373,12 +431,13 @@ fun PresaleDetailScreen(
                                             Text(
                                                 text = item.productName ?: item.productId,
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 14.sp
+                                                fontSize = 14.sp,
+                                                color = PresaleColors.Text
                                             )
                                             Text(
                                                 text = "Cant: ${item.quantity} x ${item.unitPrice.formatCurrencyBs()}",
                                                 fontSize = 12.sp,
-                                                color = Color.DarkGray
+                                                color = PresaleColors.SecondaryText
                                             )
                                         }
 
@@ -386,7 +445,7 @@ fun PresaleDetailScreen(
                                             text = item.subtotal.formatCurrencyBs(),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 15.sp,
-                                            color = DarkBlueHeader
+                                            color = PresaleColors.Action
                                         )
                                     }
                                 }
@@ -399,14 +458,14 @@ fun PresaleDetailScreen(
                                         text = "Bonificaciones Otorgadas",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp,
-                                        color = TurquoisePrimary,
+                                        color = PresaleColors.Action,
                                         modifier = Modifier.padding(top = 8.dp)
                                     )
                                 }
                                 items(bonuses, key = { it.id }) { bonus ->
                                     Card(
                                         modifier = Modifier.fillMaxWidth(),
-                                        colors = CardDefaults.cardColors(containerColor = TurquoisePrimary.copy(alpha = 0.08f))
+                                        colors = CardDefaults.cardColors(containerColor = PresaleColors.SuccessContainer)
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -417,12 +476,13 @@ fun PresaleDetailScreen(
                                             Text(
                                                 text = bonus.productName ?: "Bonificación",
                                                 fontWeight = FontWeight.SemiBold,
-                                                fontSize = 13.sp
+                                                fontSize = 13.sp,
+                                                color = PresaleColors.Text
                                             )
                                             Text(
                                                 text = "Gratis (${bonus.quantity} un.)",
                                                 fontWeight = FontWeight.Bold,
-                                                color = GreenCompleted,
+                                                color = PresaleColors.Success,
                                                 fontSize = 13.sp
                                             )
                                         }
@@ -440,9 +500,13 @@ fun PresaleDetailScreen(
     if (showAdminConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showAdminConfirmDialog = false },
-            title = { Text("Confirmar venta", fontWeight = FontWeight.Bold) },
+            containerColor = PresaleColors.Dialog,
+            title = { Text("Confirmar venta", fontWeight = FontWeight.Bold, color = PresaleColors.Text) },
             text = {
-                Text("Al confirmar esta venta, todos los productos pendientes se registrarán como entregados, se descontará el inventario correspondiente y se generará la nota de venta.\n\nEsta operación quedará registrada en el sistema.")
+                Text(
+                    "Al confirmar esta venta, todos los productos pendientes se registrarán como entregados, se descontará el inventario correspondiente y se generará la nota de venta.\n\nEsta operación quedará registrada en el sistema.",
+                    color = PresaleColors.SecondaryText
+                )
             },
             confirmButton = {
                 Button(
@@ -451,14 +515,17 @@ fun PresaleDetailScreen(
                         viewModel.confirmSale()
                         showPostConfirmWhatsappDialog = true
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = GreenCompleted)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PresaleColors.Success,
+                        contentColor = PresaleColors.Background
+                    )
                 ) {
-                    Text("Confirmar venta")
+                    Text("Confirmar venta", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAdminConfirmDialog = false }) {
-                    Text("Cancelar")
+                    Text("Cancelar", color = PresaleColors.SecondaryText)
                 }
             }
         )
@@ -468,9 +535,10 @@ fun PresaleDetailScreen(
     if (showPostConfirmWhatsappDialog) {
         AlertDialog(
             onDismissRequest = { showPostConfirmWhatsappDialog = false },
-            title = { Text("Venta confirmada correctamente", fontWeight = FontWeight.Bold) },
+            containerColor = PresaleColors.Dialog,
+            title = { Text("Venta confirmada correctamente", fontWeight = FontWeight.Bold, color = PresaleColors.Text) },
             text = {
-                Text("¿Deseas enviar la nota de venta al cliente por WhatsApp?")
+                Text("¿Deseas enviar la nota de venta al cliente por WhatsApp?", color = PresaleColors.SecondaryText)
             },
             confirmButton = {
                 Button(
@@ -478,14 +546,17 @@ fun PresaleDetailScreen(
                         showPostConfirmWhatsappDialog = false
                         viewModel.sendWhatsapp(resend = false)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = GreenCompleted)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PresaleColors.Success,
+                        contentColor = PresaleColors.Background
+                    )
                 ) {
-                    Text("Enviar por WhatsApp")
+                    Text("Enviar por WhatsApp", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPostConfirmWhatsappDialog = false }) {
-                    Text("Ahora no")
+                    Text("Ahora no", color = PresaleColors.SecondaryText)
                 }
             }
         )
@@ -495,9 +566,10 @@ fun PresaleDetailScreen(
     if (showCancelDialog) {
         AlertDialog(
             onDismissRequest = { showCancelDialog = false },
-            title = { Text("Cancelar Preventa", fontWeight = FontWeight.Bold) },
+            containerColor = PresaleColors.Dialog,
+            title = { Text("Cancelar Preventa", fontWeight = FontWeight.Bold, color = PresaleColors.Text) },
             text = {
-                Text("¿Está seguro de cancelar esta preventa? Esta acción no se puede deshacer.")
+                Text("¿Está seguro de cancelar esta preventa? Esta acción no se puede deshacer.", color = PresaleColors.SecondaryText)
             },
             confirmButton = {
                 Button(
@@ -505,14 +577,17 @@ fun PresaleDetailScreen(
                         showCancelDialog = false
                         viewModel.cancelSale()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = RedCancelled)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PresaleColors.Error,
+                        contentColor = PresaleColors.Background
+                    )
                 ) {
-                    Text("Confirmar Cancelación")
+                    Text("Confirmar Cancelación", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showCancelDialog = false }) {
-                    Text("Volver")
+                    Text("Volver", color = PresaleColors.SecondaryText)
                 }
             }
         )

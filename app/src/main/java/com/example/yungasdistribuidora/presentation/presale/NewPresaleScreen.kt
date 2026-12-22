@@ -750,7 +750,7 @@ fun NewPresaleScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Cliente: ${draft.client?.fullName ?: "N/D"}")
                     Text("Productos: ${draft.items.size} distintos ($totalUnitsCount unidades)")
-                    Text("Total: ${totalAmount.formatCurrencyBs()}", fontWeight = FontWeight.Bold, color = DarkBlueHeader)
+                    Text("Total: ${totalAmount.formatCurrencyBs()}", fontWeight = FontWeight.Bold, color = Color(0xFF00ACC1))
                     Text("Modalidad: ${draft.modality.displayName}")
                 }
             },
@@ -834,7 +834,7 @@ fun NewPresaleScreen(
                         viewModel.updateItemDetails(item.product.id, newQty, newPrice)
                         editingItem = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = DarkBlueHeader)
+                    colors = ButtonDefaults.buttonColors(containerColor = TurquoisePrimary, contentColor = DarkBackground)
                 ) {
                     Text("Guardar")
                 }

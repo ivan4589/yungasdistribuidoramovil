@@ -13,6 +13,8 @@ import com.example.yungasdistribuidora.util.roundToTwoDecimals
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
 import java.util.*
 
 data class DeliveryEditLine(
@@ -59,19 +61,33 @@ class DeliveryControlViewModel(
     val successMessage = _successMessage.asStateFlow()
 
     private var idempotencyKey: String = UUID.randomUUID().toString()
+    private var lastEventRequest: DeliveryEventRequestDto? = null
+    private var eventKey: String = UUID.randomUUID().toString()
 
     init {
+        observeCatalog()
         loadData()
     }
 
-    fun loadData() {
+    private fun runOperation(block: suspend () -> Unit) {
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
-            loadSaleInternal()
-            loadDeliveryInternal()
-            loadCatalogInternal()
-            _isLoading.value = false
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Error en control de entregas"
+            } finally {
+                _isLoading.value = false
+            }
         }
+    }
+
+    fun loadData() = runOperation {
+        loadSaleInternal()
+        loadDeliveryInternal()
     }
 
     private suspend fun loadSaleInternal() {
@@ -88,22 +104,23 @@ class DeliveryControlViewModel(
     private suspend fun loadDeliveryInternal() {
         salesRepository.getDeliveryDetails(saleId).onSuccess { d ->
             _delivery.value = d
-        }.onFailure {
-            // Not started yet or offline draft
+        }.onFailure { err ->
+            _errorMessage.value = err.message ?: "No se pudo actualizar el reparto"
         }
     }
 
-    private suspend fun loadCatalogInternal() {
-        if (productRepository == null) return
-        productRepository.getProducts(null, null).collect { list ->
-            _catalogProducts.value = list.filter { it.isActive }
+    private fun observeCatalog() {
+        val repository = productRepository ?: return
+        viewModelScope.launch {
+            repository.getProducts(null, null)
+                .catch { e -> _errorMessage.value = e.message ?: "Error al cargar catálogo" }
+                .collect { list -> _catalogProducts.value = list.filter { it.isActive } }
         }
     }
 
     fun startDelivery() {
         if (_isLoading.value) return
-        viewModelScope.launch {
-            _isLoading.value = true
+        runOperation {
             salesRepository.startDelivery(idempotencyKey, saleId).onSuccess { d ->
                 _delivery.value = d
                 _successMessage.value = "Reparto iniciado correctamente"
@@ -112,28 +129,42 @@ class DeliveryControlViewModel(
             }.onFailure { err ->
                 _errorMessage.value = err.message ?: "Error al iniciar reparto"
             }
-            _isLoading.value = false
         }
     }
 
-    fun recordDeliveryEvent(productId: String, kind: String, quantity: Int, expectedRevision: Int) {
+    fun recordDeliveryEvent(productId: String, kind: String, quantity: Int, expectedRevision: Int, onComplete: () -> Unit = {}) {
         if (_isLoading.value) return
-        if (quantity <= 0) {
-            _errorMessage.value = "La cantidad debe ser mayor a cero"
+        val current = _delivery.value
+        val product = current?.products?.find { it.productId == productId }
+        if (productId.isBlank() || product == null || current == null || current.revision == null || current.revision != expectedRevision) {
+            _errorMessage.value = "Actualiza el reparto antes de registrar la operación"
             return
         }
-        viewModelScope.launch {
-            _isLoading.value = true
+        val maximum = when (kind) {
+            "DELIVER" -> product.quantityPending
+            "RETURN" -> product.quantityDelivered
+            else -> 0
+        }
+        if (quantity <= 0 || quantity > maximum) {
+            _errorMessage.value = "Cantidad inválida. Máximo permitido: $maximum"
+            return
+        }
+        runOperation {
             val req = DeliveryEventRequestDto(
                 productId = productId,
                 kind = kind,
                 quantity = quantity,
                 expectedRevision = expectedRevision
             )
-            salesRepository.recordDeliveryEvent(idempotencyKey, saleId, req).onSuccess { d ->
+            if (lastEventRequest != req) {
+                eventKey = UUID.randomUUID().toString()
+                lastEventRequest = req
+            }
+            salesRepository.recordDeliveryEvent(eventKey, saleId, req).onSuccess { d ->
                 _delivery.value = d
                 _successMessage.value = if (kind == "DELIVER") "Entrega registrada" else "Devolución registrada"
-                idempotencyKey = UUID.randomUUID().toString()
+                onComplete()
+                lastEventRequest = null
                 loadSaleInternal()
             }.onFailure { err ->
                 if (err.message?.contains("409") == true) {
@@ -144,7 +175,6 @@ class DeliveryControlViewModel(
                     _errorMessage.value = err.message ?: "Error al registrar evento de entrega"
                 }
             }
-            _isLoading.value = false
         }
     }
 
@@ -232,8 +262,7 @@ class DeliveryControlViewModel(
             return
         }
 
-        viewModelScope.launch {
-            _isLoading.value = true
+        runOperation {
             var currentRevision = initialRevision
             var success = true
             var appliedChanges = 0
@@ -317,7 +346,6 @@ class DeliveryControlViewModel(
                 loadDeliveryInternal()
                 onComplete()
             }
-            _isLoading.value = false
         }
     }
 

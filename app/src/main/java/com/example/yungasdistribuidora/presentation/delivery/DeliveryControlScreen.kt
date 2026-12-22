@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,6 +31,17 @@ private val TurquoisePrimary = Color(0xFF00ACC1)
 private val GreenCompleted = Color(0xFF2E7D32)
 private val OrangePartial = Color(0xFFF57C00)
 private val RedPending = Color(0xFFD32F2F)
+
+@Composable
+private fun readableAccent(color: Color): Color = if (MaterialTheme.colorScheme.surface.luminance() < 0.3f) {
+    when (color) {
+        DarkBlueHeader, TurquoisePrimary -> Color(0xFF67E8F9)
+        GreenCompleted -> Color(0xFF86EFAC)
+        RedPending -> Color(0xFFFCA5A5)
+        OrangePartial -> Color(0xFFFCD34D)
+        else -> color
+    }
+} else color
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,7 +111,7 @@ fun DeliveryControlScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.loadData() }) {
+                    IconButton(onClick = { viewModel.loadData() }, enabled = !isLoading) {
                         Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = Color.White)
                     }
                 },
@@ -122,6 +134,7 @@ fun DeliveryControlScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    if (isLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     // Header progress card
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -163,8 +176,8 @@ fun DeliveryControlScreen(
                                 horizontalArrangement = Arrangement.SpaceAround
                             ) {
                                 SummaryBadge(label = "Solicitados", value = "$totalOrdered", color = DarkBlueHeader)
-                                SummaryBadge(label = "Entregados", value = "$totalDelivered", color = GreenCompleted)
-                                SummaryBadge(label = "Pendientes", value = "$totalPending", color = RedPending)
+                                SummaryBadge(label = "Entregados", value = "$totalDelivered", color = readableAccent(GreenCompleted))
+                                SummaryBadge(label = "Pendientes", value = "$totalPending", color = readableAccent(RedPending))
                             }
                         }
                     }
@@ -179,17 +192,18 @@ fun DeliveryControlScreen(
                             text = "Productos en Reparto (${products.size})",
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
-                            color = DarkBlueHeader
+                            color = readableAccent(DarkBlueHeader)
                         )
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
+                                enabled = !isLoading && delivery?.revision != null,
                                 onClick = {
                                     val detailsMap = sale?.details.orEmpty().associate { it.productId to it.unitPrice }
                                     viewModel.initEditDraft(products, detailsMap)
                                     showEditDeliveryDialog = true
                                 },
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkBlueHeader)
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = readableAccent(DarkBlueHeader))
                             ) {
                                 Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -208,7 +222,7 @@ fun DeliveryControlScreen(
                         ) {
                             Text(
                                 text = "El reparto no ha sido iniciado o no contiene productos.",
-                                color = Color.Gray
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     } else {
@@ -221,6 +235,7 @@ fun DeliveryControlScreen(
                                     item = item,
                                     catalogProducts = catalogProducts,
                                     revision = delivery?.revision ?: 0,
+                                    actionsEnabled = !isLoading && delivery?.revision != null && !item.productId.isNullOrBlank(),
                                     onDeliverAll = {
                                         viewModel.deliverAllPending(
                                             productId = item.productId ?: "",
@@ -250,8 +265,9 @@ fun DeliveryControlScreen(
     // Dialog: Partial Delivery
     if (showPartialDeliveryDialog) {
         val selectedProd = products.find { it.productId == selectedProductId }
+        val validQuantity = eventQtyInput.toIntOrNull()?.let { it > 0 && it <= (selectedProd?.quantityPending ?: 0) } == true
         AlertDialog(
-            onDismissRequest = { showPartialDeliveryDialog = false },
+            onDismissRequest = { if (!isLoading) showPartialDeliveryDialog = false },
             title = { Text("Registrar Entrega Parcial") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -266,23 +282,27 @@ fun DeliveryControlScreen(
                         onValueChange = { eventQtyInput = it },
                         label = { Text("Cantidad a entregar") },
                         singleLine = true,
+                        enabled = !isLoading,
+                        isError = eventQtyInput.isNotBlank() && !validQuantity,
+                        supportingText = { if (eventQtyInput.isNotBlank() && !validQuantity) Text("Cantidad fuera del rango permitido") },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
                 Button(
+                    enabled = !isLoading && validQuantity && delivery?.revision != null && !selectedProd?.productId.isNullOrBlank(),
                     onClick = {
                         val qty = eventQtyInput.toIntOrNull() ?: 0
-                        if (qty > 0 && selectedProd != null) {
+                        if (validQuantity && selectedProd != null) {
                             viewModel.recordDeliveryEvent(
                                 productId = selectedProd.productId ?: "",
                                 kind = "DELIVER",
                                 quantity = qty,
-                                expectedRevision = delivery?.revision ?: 0
+                                expectedRevision = delivery?.revision ?: 0,
+                                onComplete = { showPartialDeliveryDialog = false }
                             )
                         }
-                        showPartialDeliveryDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = TurquoisePrimary)
                 ) {
@@ -290,7 +310,7 @@ fun DeliveryControlScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showPartialDeliveryDialog = false }) {
+                TextButton(enabled = !isLoading, onClick = { showPartialDeliveryDialog = false }) {
                     Text("Cancelar")
                 }
             }
@@ -300,8 +320,9 @@ fun DeliveryControlScreen(
     // Dialog: Return Items
     if (showReturnDialog) {
         val selectedProd = products.find { it.productId == selectedProductId }
+        val validQuantity = eventQtyInput.toIntOrNull()?.let { it > 0 && it <= (selectedProd?.quantityDelivered ?: 0) } == true
         AlertDialog(
-            onDismissRequest = { showReturnDialog = false },
+            onDismissRequest = { if (!isLoading) showReturnDialog = false },
             title = { Text("Registrar Devolución") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -316,23 +337,27 @@ fun DeliveryControlScreen(
                         onValueChange = { eventQtyInput = it },
                         label = { Text("Cantidad devuelta") },
                         singleLine = true,
+                        enabled = !isLoading,
+                        isError = eventQtyInput.isNotBlank() && !validQuantity,
+                        supportingText = { if (eventQtyInput.isNotBlank() && !validQuantity) Text("Cantidad fuera del rango permitido") },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
                 Button(
+                    enabled = !isLoading && validQuantity && delivery?.revision != null && !selectedProd?.productId.isNullOrBlank(),
                     onClick = {
                         val qty = eventQtyInput.toIntOrNull() ?: 0
-                        if (qty > 0 && selectedProd != null) {
+                        if (validQuantity && selectedProd != null) {
                             viewModel.recordDeliveryEvent(
                                 productId = selectedProd.productId ?: "",
                                 kind = "RETURN",
                                 quantity = qty,
-                                expectedRevision = delivery?.revision ?: 0
+                                expectedRevision = delivery?.revision ?: 0,
+                                onComplete = { showReturnDialog = false }
                             )
                         }
-                        showReturnDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = RedPending)
                 ) {
@@ -340,7 +365,7 @@ fun DeliveryControlScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showReturnDialog = false }) {
+                TextButton(enabled = !isLoading, onClick = { showReturnDialog = false }) {
                     Text("Cancelar")
                 }
             }
@@ -373,8 +398,8 @@ fun DeliveryControlScreen(
 @Composable
 private fun SummaryBadge(label: String, value: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = value, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = color)
-        Text(text = label, fontSize = 12.sp, color = Color.Gray)
+        Text(text = value, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = readableAccent(color))
+        Text(text = label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -383,6 +408,7 @@ private fun DeliveryProductCard(
     item: DeliveryProductDto,
     catalogProducts: List<Product>,
     revision: Int,
+    actionsEnabled: Boolean,
     onDeliverAll: () -> Unit,
     onPartialDeliveryClick: () -> Unit,
     onReturnClick: () -> Unit
@@ -430,7 +456,7 @@ private fun DeliveryProductCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     if (code.isNotBlank()) {
-                        Text(text = "Cód: $code", fontSize = 11.sp, color = Color.Gray)
+                        Text(text = "Cód: $code", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(
                         text = item.name ?: "Producto sin nombre",
@@ -440,7 +466,7 @@ private fun DeliveryProductCard(
                     Text(
                         text = "Presentación: $presentation | P.U.: ${(item.itemUnitPrice).formatCurrencyBs()}",
                         fontSize = 12.sp,
-                        color = Color.DarkGray
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -450,7 +476,7 @@ private fun DeliveryProductCard(
                 ) {
                     Text(
                         text = statusText,
-                        color = statusColor,
+                        color = readableAccent(statusColor),
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -465,8 +491,8 @@ private fun DeliveryProductCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(text = "Solicitado: $ordered", fontSize = 13.sp)
-                Text(text = "Entregado: $delivered", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = GreenCompleted)
-                Text(text = "Pendiente: $pending", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = RedPending)
+                Text(text = "Entregado: $delivered", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = readableAccent(GreenCompleted))
+                Text(text = "Pendiente: $pending", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = readableAccent(RedPending))
             }
 
             Row(
@@ -475,17 +501,19 @@ private fun DeliveryProductCard(
             ) {
                 if (pending > 0) {
                     Button(
+                        enabled = actionsEnabled,
                         onClick = onDeliverAll,
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = GreenCompleted)
+                        colors = ButtonDefaults.buttonColors(containerColor = GreenCompleted, contentColor = Color.White)
                     ) {
                         Text("Entregar Todo", fontSize = 12.sp)
                     }
 
                     OutlinedButton(
+                        enabled = actionsEnabled,
                         onClick = onPartialDeliveryClick,
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TurquoisePrimary)
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = readableAccent(TurquoisePrimary))
                     ) {
                         Text("Parcial", fontSize = 12.sp)
                     }
@@ -493,9 +521,10 @@ private fun DeliveryProductCard(
 
                 if (delivered > 0) {
                     OutlinedButton(
+                        enabled = actionsEnabled,
                         onClick = onReturnClick,
                         modifier = Modifier.weight(0.8f),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = RedPending)
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = readableAccent(RedPending))
                     ) {
                         Text("Devolución", fontSize = 12.sp)
                     }
@@ -636,7 +665,7 @@ private fun EditDeliveryItemsDialog(
                         ) {
                             Column(modifier = Modifier.weight(1.2f)) {
                                 Text(text = line.name, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text(text = "P.U.: ${line.unitPrice.formatCurrencyBs()}", fontSize = 12.sp, color = Color.Gray)
+                                Text(text = "P.U.: ${line.unitPrice.formatCurrencyBs()}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
 
                             Row(

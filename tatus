@@ -1,0 +1,27 @@
+* [33m42f9bbc[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmaster[m[33m)[m ultima version
+[31m|[m * [33m277c68d[m[33m ([m[1;31morigin/master[m[33m, [m[1;31morigin/HEAD[m[33m)[m Merge pull request #9 from ivan4589/fix/delivery-control-actions
+[31m|[m[31m/[m[33m|[m 
+[31m|[m * [33me32e2f2[m[33m ([m[1;31morigin/fix/delivery-control-actions[m[33m)[m Fix delivery action loading lock and quantity validation
+[31m|[m[31m/[m  
+*   [33mb2aea0b[m Merge pull request #8 from ivan4589/fix/integracion-colores-preventa
+[34m|[m[35m\[m  
+[34m|[m *   [33md1f9d01[m[33m ([m[1;32mfix/integracion-colores-preventa[m[33m)[m correcciones finales
+[34m|[m [36m|[m[1;31m\[m  
+[34m|[m * [1;31m|[m [33me4e1939[m[33m ([m[1;32mbackup/preventa-antes-colores[m[33m)[m backup: version actual de preventas antes de corregir colores
+[34m|[m * [1;31m|[m [33mee0f336[m[33m ([m[1;32mfix/mobile-presale-color-contrast[m[33m, [m[1;32mfeature/mobile-new-presale-ux[m[33m)[m feat: reestructuracion completa de la pantalla Nueva Preventa UX/UI
+[34m|[m * [1;31m|[m [33m90c7e9b[m[33m ([m[1;32mfeature/mobile-pricing-delivery-confirmation[m[33m)[m feat: auditoria de precios, separacion de pantallas de entregas y confirmacion anticipada admin
+* [1;31m|[m [1;31m|[m   [33m5afaaf9[m Merge pull request #7 from ivan4589/fix/mobile-presale-color-contrast
+[1;31m|[m[1;31m\[m [1;31m\[m [1;31m\[m  
+[1;31m|[m [1;31m|[m[1;31m/[m [1;31m/[m  
+[1;31m|[m[1;31m/[m[1;31m|[m [1;31m/[m   
+[1;31m|[m [1;31m|[m[1;31m/[m    
+[1;31m|[m * [33ma6016ed[m[33m ([m[1;31morigin/fix/mobile-presale-color-contrast[m[33m)[m fix: improve presale color contrast with scoped corporate theme
+[1;31m|[m[1;31m/[m  
+*   [33mda328e1[m Merge pull request #6 from ivan4589/fix/room-migration-final-repair
+[1;34m|[m[1;35m\[m  
+[1;34m|[m * [33m55d3a30[m[33m ([m[1;31morigin/fix/room-migration-final-repair[m[33m)[m Fix Room sales migrations without losing dependent rows
+[1;34m|[m[1;34m/[m  
+*   [33m2a04318[m Merge pull request #5 from ivan4589/fix/android-v1-release-hardening
+[1;36m|[m[31m\[m  
+[1;36m|[m * [33mce08c34[m[33m ([m[1;31morigin/fix/android-v1-release-hardening[m[33m, [m[1;32mfix/android-v1-release-hardening[m[33m)[m fix(lint): alinear llamadas suspendidas a authRepo en navegación
+[1;36m|[m * [33m11a705b[m test(room): reproducir esquema histórico v6 con pagos NOT NULL y verificar migración a v7

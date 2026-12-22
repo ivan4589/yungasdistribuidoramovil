@@ -162,7 +162,7 @@ fun DeliveryControlScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceAround
                             ) {
-                                SummaryBadge(label = "Solicitados", value = "$totalOrdered", color = DarkBlueHeader)
+                                SummaryBadge(label = "Solicitados", value = "$totalOrdered", color = TurquoisePrimary)
                                 SummaryBadge(label = "Entregados", value = "$totalDelivered", color = GreenCompleted)
                                 SummaryBadge(label = "Pendientes", value = "$totalPending", color = RedPending)
                             }
@@ -179,7 +179,7 @@ fun DeliveryControlScreen(
                             text = "Productos en Reparto (${products.size})",
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
-                            color = DarkBlueHeader
+                            color = Color.White
                         )
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -189,7 +189,7 @@ fun DeliveryControlScreen(
                                     viewModel.initEditDraft(products, detailsMap)
                                     showEditDeliveryDialog = true
                                 },
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkBlueHeader)
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = TurquoisePrimary)
                             ) {
                                 Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -541,7 +541,7 @@ private fun EditDeliveryItemsDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Add Product Section
-                Text(text = "Agregar Producto", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = DarkBlueHeader)
+                Text(text = "Agregar Producto", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
@@ -621,7 +621,7 @@ private fun EditDeliveryItemsDialog(
                 HorizontalDivider()
 
                 // Current Lines List
-                Text(text = "Lista Actual de Productos", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = DarkBlueHeader)
+                Text(text = "Lista Actual de Productos", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
                 editDraftLines.forEach { line ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -676,7 +676,7 @@ private fun EditDeliveryItemsDialog(
         confirmButton = {
             Button(
                 onClick = onSave,
-                colors = ButtonDefaults.buttonColors(containerColor = DarkBlueHeader)
+                colors = ButtonDefaults.buttonColors(containerColor = TurquoisePrimary, contentColor = Color(0xFF071E30))
             ) {
                 Text("Guardar Cambios")
             }
